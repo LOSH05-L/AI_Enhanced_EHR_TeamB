@@ -13,7 +13,7 @@ This project revolutionizes traditional Electronic Health Records (EHR) by integ
 
 ## 🚀 Live Deployment
 
-Access the application here: **[AI-Enhanced EHR System](https://aienhancedehrteamb-tjlu7ezaqcy94sgwnecrhc.streamlit.app/)**
+- **Render Web App (FastAPI + Clinical Studio):** [AI-Enhanced EHR on Render](https://ai-enhanced-ehr.onrender.com/) · [API Docs](https://ai-enhanced-ehr.onrender.com/docs)
 
 ## ✨ Core Features
 
