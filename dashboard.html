@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-Enhanced EHR | Clinical Studio</title>
+    <style>
+        :root {
+            --bg: #030712;
+            --card: rgba(15, 23, 42, 0.78);
+            --card-soft: rgba(2, 6, 23, 0.62);
+            --border: rgba(148, 163, 184, 0.16);
+            --border-teal: rgba(20, 184, 166, 0.36);
+            --teal: #14b8a6;
+            --cyan: #06b6d4;
+            --blue: #3b82f6;
+            --green: #34d399;
+            --amber: #fbbf24;
+            --red: #f87171;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --dim: #64748b;
+            --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+            --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: var(--font-sans);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background-image:
+                radial-gradient(ellipse 80% 45% at 50% -10%, rgba(20, 184, 166, 0.14), transparent),
+                linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+            background-size: 100% 100%, 48px 48px, 48px 48px;
+        }
+
+        .nav-wrap {
+            position: sticky;
+            top: 0;
+            z-index: 40;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            background: rgba(3, 7, 18, 0.82);
+            border-bottom: 1px solid var(--border);
+        }
+
+        nav {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 0 22px;
+            height: 66px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .nav-left { display: flex; align-items: center; gap: 14px; }
+        .back-link {
+            color: var(--muted);
+            text-decoration: none;
+            font-size: 0.84rem;
+            font-weight: 500;
+            padding: 6px 11px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            white-space: nowrap;
+        }
+        .back-link:hover { color: var(--text); border-color: var(--border-teal); }
+
+        .brand { font-weight: 700; font-size: 0.94rem; white-space: nowrap; }
+        .brand span { color: var(--teal); font-family: var(--font-mono); font-size: 0.78rem; font-weight: 500; }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.88);
+            border: 1px solid var(--border);
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            color: var(--muted);
+        }
+        .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+        .status-dot.online { background: var(--green); box-shadow: 0 0 8px var(--green); }
+        .status-dot.error { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+        main {
+            flex: 1;
+            width: 100%;
+            max-width: 1140px;
+            margin: 0 auto;
+            padding: 28px 22px 60px;
+        }
+
+        .tabs-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 6px;
+            border-radius: 14px;
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid var(--border);
+            margin-bottom: 22px;
+        }
+
+        .tab-btn {
+            flex: 1;
+            min-width: 130px;
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            font-family: var(--font-sans);
+            font-size: 0.86rem;
+            font-weight: 600;
+            padding: 10px 14px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .tab-btn.active {
+            background: linear-gradient(135deg, var(--teal), var(--blue));
+            color: #020617;
+            box-shadow: 0 4px 16px rgba(20, 184, 166, 0.28);
+        }
+
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+
+        .glass-card {
+            background: var(--card);
+            border: 1px solid var(--border-teal);
+            border-radius: 20px;
+            padding: 22px;
+            backdrop-filter: blur(18px);
+            box-shadow: 0 22px 54px rgba(0, 0, 0, 0.42);
+        }
+
+        .sub-card {
+            background: var(--card-soft);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px;
+        }
+
+        .records-layout {
+            display: grid;
+            grid-template-columns: 310px 1fr;
+            gap: 18px;
+            align-items: start;
+        }
+
+        input[type="text"], textarea, select {
+            width: 100%;
+            background: rgba(15, 23, 42, 0.92);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 9px 12px;
+            font-family: var(--font-sans);
+            font-size: 0.86rem;
+            outline: none;
+        }
+        input[type="text"]:focus, textarea:focus, select:focus { border-color: var(--teal); }
+        textarea { resize: vertical; min-height: 92px; }
+
+        .patient-list {
+            max-height: 520px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 12px;
+            padding-right: 4px;
+        }
+
+        .patient-item {
+            width: 100%;
+            text-align: left;
+            background: rgba(15, 23, 42, 0.7);
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            padding: 10px 12px;
+            cursor: pointer;
+            color: var(--text);
+            transition: border-color 0.16s, background 0.16s;
+        }
+        .patient-item:hover { border-color: var(--border-teal); }
+        .patient-item.active {
+            border-color: var(--teal);
+            background: rgba(20, 184, 166, 0.12);
+        }
+
+        .patient-item-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-family: var(--font-mono);
+            font-size: 0.74rem;
+            margin-bottom: 3px;
+        }
+        .icd-mini {
+            color: #5eead4;
+            background: rgba(20, 184, 166, 0.12);
+            padding: 2px 7px;
+            border-radius: 999px;
+        }
+        .patient-item-sub { font-size: 0.82rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        .detail-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 16px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid var(--border);
+        }
+        .detail-header h2 { font-size: 1.35rem; font-weight: 800; }
+        .badge {
+            display: inline-block;
+            font-family: var(--font-mono);
+            font-size: 0.76rem;
+            font-weight: 700;
+            padding: 5px 11px;
+            border-radius: 999px;
+            background: rgba(20, 184, 166, 0.14);
+            color: #5eead4;
+            border: 1px solid rgba(20, 184, 166, 0.35);
+        }
+        .badge-warn {
+            background: rgba(251, 191, 36, 0.12);
+            color: #fde68a;
+            border-color: rgba(251, 191, 36, 0.32);
+        }
+
+        .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+        .field-lbl {
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--teal);
+            margin-bottom: 5px;
+        }
+        .field-val { font-size: 0.9rem; color: #e2e8f0; line-height: 1.55; }
+
+        .plan-list { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+        .plan-item {
+            background: rgba(52, 211, 153, 0.08);
+            border-left: 3px solid var(--green);
+            padding: 7px 10px;
+            border-radius: 0 8px 8px 0;
+            font-size: 0.85rem;
+            color: #d1fae5;
+        }
+
+        .btn-primary {
+            border: none;
+            border-radius: 11px;
+            padding: 11px 18px;
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: #020617;
+            background: linear-gradient(135deg, var(--teal), var(--blue));
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.16s;
+        }
+        .btn-primary:hover:not(:disabled) { transform: translateY(-1px); }
+        .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .btn-secondary {
+            border: 1px solid var(--border);
+            background: rgba(15, 23, 42, 0.88);
+            color: var(--text);
+            padding: 8px 13px;
+            border-radius: 9px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-secondary:hover { border-color: var(--teal); }
+
+        /* Imaging Lab */
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 14px;
+            margin: 16px 0;
+        }
+        .slider-box label {
+            display: flex;
+            justify-content: space-between;
+            font-family: var(--font-mono);
+            font-size: 0.74rem;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+        .slider-box input[type="range"] { width: 100%; accent-color: var(--teal); }
+
+        .checks-row { display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 16px; font-size: 0.86rem; color: var(--muted); }
+        .checks-row label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+
+        .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
+        .img-frame {
+            background: #020617;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 12px;
+            text-align: center;
+        }
+        .img-frame img { max-width: 100%; max-height: 360px; border-radius: 8px; object-fit: contain; }
+        .img-frame figcaption { font-family: var(--font-mono); font-size: 0.74rem; color: var(--muted); margin-top: 8px; }
+
+        .dropzone {
+            display: block;
+            border: 1.5px dashed rgba(20, 184, 166, 0.45);
+            border-radius: 14px;
+            padding: 24px;
+            text-align: center;
+            background: rgba(2, 6, 23, 0.5);
+            cursor: pointer;
+        }
+        .dropzone input { display: none; }
+
+        /* Analytics */
+        .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+        .kpi-card {
+            background: var(--card-soft);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px;
+            text-align: center;
+        }
+        .kpi-val { font-family: var(--font-mono); font-size: 1.6rem; font-weight: 700; color: #5eead4; }
+        .kpi-lbl { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+
+        .bar-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+        .bar-row-head { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.78rem; margin-bottom: 4px; }
+        .bar-track { height: 9px; background: rgba(148, 163, 184, 0.12); border-radius: 999px; overflow: hidden; }
+        .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--teal), var(--blue)); }
+
+        .note-output {
+            white-space: pre-wrap;
+            font-family: var(--font-mono);
+            font-size: 0.82rem;
+            line-height: 1.65;
+            background: #020617;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px;
+            color: #e2e8f0;
+            margin-top: 12px;
+        }
+
+        .sugg-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid var(--border);
+            margin-top: 8px;
+        }
+
+        .notice {
+            padding: 10px 14px;
+            border-radius: 10px;
+            background: rgba(251, 191, 36, 0.08);
+            border: 1px solid rgba(251, 191, 36, 0.3);
+            color: #fde68a;
+            font-size: 0.82rem;
+            margin-top: 12px;
+        }
+
+        .err-box {
+            display: none;
+            margin-top: 12px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            background: rgba(248, 113, 113, 0.1);
+            border: 1px solid rgba(248, 113, 113, 0.35);
+            color: #fecaca;
+            font-size: 0.83rem;
+        }
+        .err-box.visible { display: block; }
+
+        @media (max-width: 900px) {
+            .records-layout, .detail-grid, .compare-grid, .controls-grid { grid-template-columns: 1fr; }
+            .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+    </style>
+</head>
+<body>
+    <div class="nav-wrap">
+        <nav>
+            <div class="nav-left">
+                <a class="back-link" href="index.html">&larr; Home</a>
+                <div class="brand">EHR.AI <span>// CLINICAL STUDIO</span></div>
+            </div>
+            <div class="status-pill">
+                <span class="status-dot" id="statusDot"></span>
+                <span id="statusText">Connecting...</span>
+            </div>
+        </nav>
+    </div>
+
+    <main>
+        <div class="tabs-bar" role="tablist">
+            <button class="tab-btn active" data-tab="records" type="button">Patient Records</button>
+            <button class="tab-btn" data-tab="imaging" type="button">Imaging Lab</button>
+            <button class="tab-btn" data-tab="notes" type="button">Note &amp; ICD-10 Studio</button>
+            <button class="tab-btn" data-tab="analytics" type="button">Cohort Analytics</button>
+        </div>
+
+        <!-- TAB 1: RECORDS -->
+        <section class="tab-panel active" id="panel-records">
+            <div class="glass-card records-layout">
+                <div>
+                    <input type="text" id="searchInput" placeholder="Search ID, complaint, diagnosis, ICD-10...">
+                    <select id="chapterFilter" style="margin-top:8px;">
+                        <option value="all">All ICD-10 Chapters</option>
+                    </select>
+                    <div class="patient-list" id="patientList"></div>
+                </div>
+                <div class="sub-card" id="patientDetail">
+                    <p style="color:var(--muted);">Loading patient records...</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: IMAGING LAB -->
+        <section class="tab-panel" id="panel-imaging">
+            <div class="glass-card">
+                <h2 style="font-size:1.25rem;margin-bottom:4px;">Medical Scan Enhancement Lab</h2>
+                <p style="color:var(--muted);font-size:0.88rem;margin-bottom:16px;">Upload an X-ray, MRI, or CT scan (PNG/JPG/WebP) to apply contrast, sharpness, brightness, autocontrast, and denoise enhancements server-side.</p>
+
+                <label class="dropzone" for="scanInput">
+                    <input type="file" id="scanInput" accept="image/png,image/jpeg,image/webp,image/*">
+                    <strong style="display:block;margin-bottom:4px;">Click to select a medical image</strong>
+                    <span style="font-size:0.8rem;color:var(--dim);" id="scanFileLabel">PNG, JPG, or WebP</span>
+                </label>
+
+                <div class="controls-grid">
+                    <div class="slider-box">
+                        <label><span>Contrast</span><span id="contrastVal">1.35</span></label>
+                        <input type="range" id="contrastSlider" min="0.5" max="2.5" step="0.05" value="1.35">
+                    </div>
+                    <div class="slider-box">
+                        <label><span>Sharpness</span><span id="sharpnessVal">1.60</span></label>
+                        <input type="range" id="sharpnessSlider" min="0.5" max="3.0" step="0.1" value="1.6">
+                    </div>
+                    <div class="slider-box">
+                        <label><span>Brightness</span><span id="brightnessVal">1.05</span></label>
+                        <input type="range" id="brightnessSlider" min="0.5" max="2.0" step="0.05" value="1.05">
+                    </div>
+                </div>
+
+                <div class="checks-row">
+                    <label><input type="checkbox" id="autocontrastChk" checked> Auto-Contrast</label>
+                    <label><input type="checkbox" id="denoiseChk"> Median Denoise (3&times;3)</label>
+                </div>
+
+                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+                    <button class="btn-primary" id="enhanceBtn" type="button" disabled>Enhance Scan</button>
+                    <a class="btn-secondary" id="downloadEnhanced" style="display:none;" download="enhanced_scan.png">Download Enhanced PNG</a>
+                </div>
+                <div class="err-box" id="enhanceErr"></div>
+
+                <div class="compare-grid" id="compareGrid" style="display:none;">
+                    <figure class="img-frame">
+                        <img id="origImg" alt="Original uploaded scan">
+                        <figcaption id="origCap">Original</figcaption>
+                    </figure>
+                    <figure class="img-frame">
+                        <img id="enhImg" alt="Enhanced medical scan">
+                        <figcaption>AI-Enhanced Output</figcaption>
+                    </figure>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: NOTE & ICD-10 STUDIO -->
+        <section class="tab-panel" id="panel-notes">
+            <div class="glass-card">
+                <h2 style="font-size:1.25rem;margin-bottom:4px;">Clinical Note &amp; ICD-10 Coding Studio</h2>
+                <p style="color:var(--muted);font-size:0.88rem;margin-bottom:16px;">Enter patient symptoms and exam findings to draft a structured SOAP-style note with ICD-10 suggestions matched against the EHR cohort.</p>
+
+                <div class="detail-grid">
+                    <div>
+                        <div class="field-lbl">Chief Complaint / Symptoms</div>
+                        <textarea id="symptomsInput" placeholder="e.g. Sudden shortness of breath, productive cough, and chest pain"></textarea>
+                    </div>
+                    <div>
+                        <div class="field-lbl">Examination Findings (Optional)</div>
+                        <textarea id="findingsInput" placeholder="e.g. Mild fever, decreased breath sounds in lower left lobe"></textarea>
+                    </div>
+                </div>
+                <div style="max-width:260px;margin-bottom:14px;">
+                    <div class="field-lbl">Symptom Duration</div>
+                    <input type="text" id="durationInput" value="3 days">
+                </div>
+
+                <button class="btn-primary" id="genNoteBtn" type="button">Generate Structured Note &amp; ICD-10</button>
+                <div class="err-box" id="noteErr"></div>
+
+                <div id="noteResultWrap" style="display:none;margin-top:18px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+                        <strong style="font-size:0.95rem;">Generated Clinical Note</strong>
+                        <span class="badge" id="primaryIcdBadge"></span>
+                    </div>
+                    <div class="note-output" id="noteOutput"></div>
+                    <div style="margin-top:14px;">
+                        <div class="field-lbl">Suggested ICD-10 Matches</div>
+                        <div id="icdSuggestions"></div>
+                    </div>
+                    <div class="notice" id="noteDisclaimer"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 4: ANALYTICS -->
+        <section class="tab-panel" id="panel-analytics">
+            <div class="glass-card">
+                <h2 style="font-size:1.25rem;margin-bottom:4px;">Cohort Analytics</h2>
+                <p style="color:var(--muted);font-size:0.88rem;margin-bottom:18px;">Live distribution of ICD-10 chapters and imaging availability across processed EHR records.</p>
+                <div class="kpi-grid" id="kpiGrid"></div>
+                <div class="sub-card">
+                    <div class="field-lbl" style="margin-bottom:8px;">Records by ICD-10 Chapter</div>
+                    <div class="bar-list" id="chapterBars"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const searchInput = document.getElementById('searchInput');
+        const chapterFilter = document.getElementById('chapterFilter');
+        const patientList = document.getElementById('patientList');
+        const patientDetail = document.getElementById('patientDetail');
+
+        let allPatients = [];
+        let activePatientId = null;
+        let selectedScanFile = null;
+
+        // Tabs
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const target = btn.dataset.tab;
+                document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
+                document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `panel-${target}`));
+            });
+        });
+
+        async function initApp() {
+            try {
+                const [hRes, pRes, aRes] = await Promise.all([
+                    fetch('/health', { cache: 'no-store' }),
+                    fetch('/api/patients', { cache: 'no-store' }),
+                    fetch('/api/analytics', { cache: 'no-store' }),
+                ]);
+                if (!hRes.ok || !pRes.ok) throw new Error('Backend unavailable');
+                statusDot.classList.add('online');
+                statusText.textContent = 'API Online';
+
+                const pData = await pRes.json();
+                allPatients = pData.patients || [];
+                populateChapterFilter(allPatients);
+                renderPatientList();
+                if (allPatients.length) selectPatient(allPatients[0].id);
+
+                if (aRes.ok) renderAnalytics(await aRes.json());
+            } catch {
+                statusDot.classList.add('error');
+                statusText.textContent = 'API Offline';
+                patientDetail.textContent = 'Could not reach the EHR backend. Please refresh or check Render logs.';
+            }
+        }
+
+        function populateChapterFilter(records) {
+            const chapters = [...new Set(records.map((r) => r.chapter))].sort();
+            chapterFilter.textContent = '';
+            const allOpt = document.createElement('option');
+            allOpt.value = 'all';
+            allOpt.textContent = 'All ICD-10 Chapters';
+            chapterFilter.appendChild(allOpt);
+            chapters.forEach((ch) => {
+                const opt = document.createElement('option');
+                opt.value = ch;
+                opt.textContent = ch;
+                chapterFilter.appendChild(opt);
+            });
+        }
+
+        function renderPatientList() {
+            const q = searchInput.value.trim().toLowerCase();
+            const chap = chapterFilter.value;
+            const filtered = allPatients.filter((p) => {
+                if (chap !== 'all' && p.chapter !== chap) return false;
+                if (!q) return true;
+                return `${p.id} ${p.name} ${p.chief_complaint} ${p.diagnosis} ${p.icd10} ${p.chapter}`.toLowerCase().includes(q);
+            });
+
+            patientList.textContent = '';
+            if (!filtered.length) {
+                const empty = document.createElement('p');
+                empty.style.cssText = 'color:var(--dim);font-size:0.84rem;padding:12px;';
+                empty.textContent = 'No matching patient records.';
+                patientList.appendChild(empty);
+                return;
+            }
+            filtered.forEach((p) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'patient-item' + (p.id === activePatientId ? ' active' : '');
+                const top = document.createElement('div');
+                top.className = 'patient-item-top';
+                const idSpan = document.createElement('strong');
+                idSpan.textContent = p.id;
+                const icdSpan = document.createElement('span');
+                icdSpan.className = 'icd-mini';
+                icdSpan.textContent = p.icd10;
+                top.append(idSpan, icdSpan);
+
+                const sub = document.createElement('div');
+                sub.className = 'patient-item-sub';
+                sub.textContent = p.diagnosis;
+                btn.append(top, sub);
+                btn.addEventListener('click', () => selectPatient(p.id));
+                patientList.appendChild(btn);
+            });
+        }
+
+        function selectPatient(id) {
+            activePatientId = id;
+            renderPatientList();
+            const p = allPatients.find((x) => x.id === id);
+            if (!p) return;
+
+            patientDetail.textContent = '';
+
+            const header = document.createElement('div');
+            header.className = 'detail-header';
+            const left = document.createElement('div');
+            const h2 = document.createElement('h2');
+            h2.textContent = `${p.name} (${p.id})`;
+            const chapTxt = document.createElement('span');
+            chapTxt.style.cssText = 'color:var(--muted);font-size:0.84rem;';
+            chapTxt.textContent = p.chapter;
+            left.append(h2, chapTxt);
+
+            const right = document.createElement('div');
+            right.style.cssText = 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;';
+            const icdBadge = document.createElement('span');
+            icdBadge.className = 'badge';
+            icdBadge.textContent = `ICD-10: ${p.icd10}`;
+            const dlBtn = document.createElement('button');
+            dlBtn.type = 'button';
+            dlBtn.className = 'btn-secondary';
+            dlBtn.textContent = 'Download JSON';
+            dlBtn.addEventListener('click', () => {
+                const blob = new Blob([JSON.stringify(p, null, 2)], { type: 'application/json' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = `${p.id}_ehr.json`;
+                a.click();
+            });
+            right.append(icdBadge, dlBtn);
+            header.append(left, right);
+            patientDetail.appendChild(header);
+
+            const grid = document.createElement('div');
+            grid.className = 'detail-grid';
+            const fields = [
+                ['Chief Complaint', p.chief_complaint],
+                ['Primary Diagnosis', p.diagnosis],
+                ['History of Present Illness', p.history],
+                ['Examination Findings', p.findings],
+            ];
+            fields.forEach(([lbl, val]) => {
+                const box = document.createElement('div');
+                box.className = 'sub-card';
+                box.style.background = 'rgba(15,23,42,0.5)';
+                const l = document.createElement('div');
+                l.className = 'field-lbl';
+                l.textContent = lbl;
+                const v = document.createElement('div');
+                v.className = 'field-val';
+                v.textContent = val;
+                box.append(l, v);
+                grid.appendChild(box);
+            });
+            patientDetail.appendChild(grid);
+
+            const planWrap = document.createElement('div');
+            planWrap.className = 'sub-card';
+            planWrap.style.background = 'rgba(15,23,42,0.5)';
+            const pLbl = document.createElement('div');
+            pLbl.className = 'field-lbl';
+            pLbl.textContent = 'Treatment Plan';
+            const pList = document.createElement('div');
+            pList.className = 'plan-list';
+            const steps = (p.plan || '').split(',').map((s) => s.trim()).filter(Boolean);
+            (steps.length ? steps : ['No treatment plan recorded.']).forEach((s) => {
+                const item = document.createElement('div');
+                item.className = 'plan-item';
+                item.textContent = `✓ ${s}`;
+                pList.appendChild(item);
+            });
+            planWrap.append(pLbl, pList);
+            patientDetail.appendChild(planWrap);
+
+            if (p.image_status === 'lfs_pointer') {
+                const n = document.createElement('div');
+                n.className = 'notice';
+                n.textContent = `Imaging note: ${p.image_file} is currently a Git LFS pointer locally. Run 'git lfs pull' or upload any scan in the Imaging Lab tab to enhance it live.`;
+                patientDetail.appendChild(n);
+            } else if (p.image_status === 'real') {
+                const imgWrap = document.createElement('div');
+                imgWrap.className = 'img-frame';
+                imgWrap.style.marginTop = '14px';
+                const img = document.createElement('img');
+                img.src = `/api/patients/${encodeURIComponent(p.id)}/image`;
+                img.alt = `${p.id} medical scan`;
+                imgWrap.appendChild(img);
+                patientDetail.appendChild(imgWrap);
+            }
+        }
+
+        searchInput.addEventListener('input', renderPatientList);
+        chapterFilter.addEventListener('change', renderPatientList);
+
+        // Imaging Lab
+        const scanInput = document.getElementById('scanInput');
+        const scanFileLabel = document.getElementById('scanFileLabel');
+        const enhanceBtn = document.getElementById('enhanceBtn');
+        const enhanceErr = document.getElementById('enhanceErr');
+        const compareGrid = document.getElementById('compareGrid');
+        const origImg = document.getElementById('origImg');
+        const enhImg = document.getElementById('enhImg');
+        const origCap = document.getElementById('origCap');
+        const downloadEnhanced = document.getElementById('downloadEnhanced');
+
+        ['contrast', 'sharpness', 'brightness'].forEach((k) => {
+            const slider = document.getElementById(`${k}Slider`);
+            const val = document.getElementById(`${k}Val`);
+            slider.addEventListener('input', () => { val.textContent = Number(slider.value).toFixed(2); });
+        });
+
+        scanInput.addEventListener('change', (e) => {
+            const f = e.target.files[0];
+            if (!f) return;
+            selectedScanFile = f;
+            scanFileLabel.textContent = `${f.name} (${(f.size / 1024).toFixed(1)} KB)`;
+            enhanceBtn.disabled = false;
+        });
+
+        enhanceBtn.addEventListener('click', async () => {
+            if (!selectedScanFile) return;
+            enhanceErr.classList.remove('visible');
+            enhanceBtn.disabled = true;
+            enhanceBtn.textContent = 'Enhancing...';
+            const fd = new FormData();
+            fd.append('file', selectedScanFile);
+            fd.append('contrast', document.getElementById('contrastSlider').value);
+            fd.append('sharpness', document.getElementById('sharpnessSlider').value);
+            fd.append('brightness', document.getElementById('brightnessSlider').value);
+            fd.append('autocontrast', String(document.getElementById('autocontrastChk').checked));
+            fd.append('denoise', String(document.getElementById('denoiseChk').checked));
+
+            try {
+                const res = await fetch('/api/enhance-image', { method: 'POST', body: fd });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+                origImg.src = data.original_data_url;
+                enhImg.src = data.enhanced_data_url;
+                origCap.textContent = `Original (${data.width} × ${data.height})`;
+                downloadEnhanced.href = data.enhanced_data_url;
+                downloadEnhanced.style.display = 'inline-flex';
+                compareGrid.style.display = 'grid';
+            } catch (err) {
+                enhanceErr.textContent = err.message;
+                enhanceErr.classList.add('visible');
+            } finally {
+                enhanceBtn.disabled = false;
+                enhanceBtn.textContent = 'Enhance Scan';
+            }
+        });
+
+        // Note & ICD-10 Studio
+        const genNoteBtn = document.getElementById('genNoteBtn');
+        const noteErr = document.getElementById('noteErr');
+        const noteResultWrap = document.getElementById('noteResultWrap');
+
+        genNoteBtn.addEventListener('click', async () => {
+            const symptoms = document.getElementById('symptomsInput').value.trim();
+            const findings = document.getElementById('findingsInput').value.trim();
+            const duration = document.getElementById('durationInput').value.trim();
+            noteErr.classList.remove('visible');
+            if (!symptoms) {
+                noteErr.textContent = 'Please enter patient symptoms or chief complaint.';
+                noteErr.classList.add('visible');
+                return;
+            }
+            genNoteBtn.disabled = true;
+            try {
+                const res = await fetch('/api/generate-note', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ symptoms, findings, duration }),
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+                document.getElementById('primaryIcdBadge').textContent = `Primary ICD-10: ${data.primary_icd10}`;
+                document.getElementById('noteOutput').textContent = data.clinical_note;
+                document.getElementById('noteDisclaimer').textContent = data.disclaimer;
+
+                const suggWrap = document.getElementById('icdSuggestions');
+                suggWrap.textContent = '';
+                (data.suggestions || []).forEach((s) => {
+                    const row = document.createElement('div');
+                    row.className = 'sugg-row';
+                    const info = document.createElement('div');
+                    const strong = document.createElement('strong');
+                    strong.textContent = `${s.icd10} — ${s.diagnosis}`;
+                    const meta = document.createElement('div');
+                    meta.style.cssText = 'font-size:0.76rem;color:var(--dim);';
+                    meta.textContent = `${s.chapter} · matched: ${s.matched_terms.join(', ')} (ref: ${s.reference_id})`;
+                    info.append(strong, meta);
+
+                    const badge = document.createElement('span');
+                    badge.className = 'badge';
+                    badge.textContent = `${s.confidence}% match`;
+                    row.append(info, badge);
+                    suggWrap.appendChild(row);
+                });
+                noteResultWrap.style.display = 'block';
+            } catch (err) {
+                noteErr.textContent = err.message;
+                noteErr.classList.add('visible');
+            } finally {
+                genNoteBtn.disabled = false;
+            }
+        });
+
+        // Analytics
+        function renderAnalytics(a) {
+            const kpiGrid = document.getElementById('kpiGrid');
+            kpiGrid.textContent = '';
+            [
+                ['Total Patients', a.total_patients],
+                ['Unique ICD-10 Codes', a.unique_icd10_codes],
+                ['ICD-10 Chapters', a.unique_chapters],
+                ['Real / LFS Scans', `${a.real_images} / ${a.lfs_pointers}`],
+            ].forEach(([lbl, val]) => {
+                const c = document.createElement('div');
+                c.className = 'kpi-card';
+                const v = document.createElement('div');
+                v.className = 'kpi-val';
+                v.textContent = val;
+                const l = document.createElement('div');
+                l.className = 'kpi-lbl';
+                l.textContent = lbl;
+                c.append(v, l);
+                kpiGrid.appendChild(c);
+            });
+
+            const bars = document.getElementById('chapterBars');
+            bars.textContent = '';
+            const max = Math.max(...(a.chapters || []).map((c) => c.count), 1);
+            (a.chapters || []).forEach((ch) => {
+                const row = document.createElement('div');
+                const head = document.createElement('div');
+                head.className = 'bar-row-head';
+                const n = document.createElement('span');
+                n.textContent = ch.name;
+                const cnt = document.createElement('span');
+                cnt.textContent = ch.count;
+                head.append(n, cnt);
+                const track = document.createElement('div');
+                track.className = 'bar-track';
+                const fill = document.createElement('div');
+                fill.className = 'bar-fill';
+                fill.style.width = `${(ch.count / max) * 100}%`;
+                track.appendChild(fill);
+                row.append(head, track);
+                bars.appendChild(row);
+            });
+        }
+
+        initApp();
+    </script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: ai-enhanced-ehr
+    runtime: python
+    plan: free
+    buildCommand: pip install --no-cache-dir -r requirements.txt
+    startCommand: uvicorn ehr_backend:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health

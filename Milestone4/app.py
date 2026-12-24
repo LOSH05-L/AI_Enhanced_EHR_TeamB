@@ -949,11 +949,16 @@ def dashboard_page():
                   col1, col2, col3 = st.columns([1, 3, 1])
                   with col2:
                         try:
-                              image = Image.open(image_path)
-                              st.image(image, use_column_width=True)
-                               
-                              file_ext = os.path.splitext(image_path)[1].upper().replace('.', '')
-                              st.markdown(f"""
+                              with open(image_path, "rb") as _img_f:
+                                    _is_lfs = _img_f.read(48).startswith(b"version https://git-lfs.github.com/spec/v1")
+                              if _is_lfs:
+                                    st.warning("This medical scan is stored as a Git LFS pointer locally. Run `git lfs pull` to download the full image, or use the unified FastAPI Imaging Lab to upload & enhance scans live.")
+                              else:
+                                    image = Image.open(image_path)
+                                    st.image(image, use_container_width=True)
+                                     
+                                    file_ext = os.path.splitext(image_path)[1].upper().replace('.', '')
+                                    st.markdown(f"""
                   <div style="background: #f8fafc; padding: 1rem; border-radius: 8px; margin-top: 1rem;">
                         <div style="display: flex; justify-content: space-around; text-align: center;">
                               <div>
